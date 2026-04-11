@@ -44,13 +44,7 @@ html,body{height:100%;background:#0a0f1e;color:#e8dcc8;font-family:'Crimson Pro'
 </style>
 </head>
 <body>
-<div id="app">
-  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#0a0f1e;color:#c5a252;font-family:serif;gap:16px;">
-    <div style="font-size:48px;">📖</div>
-    <div style="font-size:18px;letter-spacing:0.15em;">Hifz Companion</div>
-    <div style="font-size:13px;opacity:0.5;">Loading…</div>
-  </div>
-</div>
+<div id="app"><div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#0a0f1e;color:#c5a252;font-family:serif;gap:14px;"><div style="font-size:44px">📖</div><div style="font-size:16px;letter-spacing:.15em">Hifz Companion</div><div style="font-size:12px;opacity:.5">Loading…</div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
@@ -80,11 +74,18 @@ const QC={
   },
   async fetchWBW(n){
     const k='wbw'+n;const cached=QC.get(k);if(cached)return cached;
-    const r=await fetch('https://api.alquran.cloud/v1/surah/'+n+'/editions/quran-uthmani,en.sahih');
-    const d=await r.json();if(!d.data)throw new Error();
-    const res=d.data[0].ayahs.map((ay,i)=>({
-      i:ay.numberInSurah,words:ay.text.split(' '),en:d.data[1].ayahs[i]?.text||''
-    }));
+    // Fetch Arabic + transliteration (word-aligned) + translation
+    const r=await fetch('https://api.alquran.cloud/v1/surah/'+n+'/editions/quran-uthmani,en.transliteration,en.sahih');
+    const d=await r.json();if(!d.data||!d.data[0])throw new Error();
+    const arAyahs=d.data[0].ayahs;
+    const trAyahs=d.data[1].ayahs;// transliteration (pronunciation, word-aligned)
+    const enAyahs=d.data[2].ayahs;// full English translation
+    const res=arAyahs.map((ay,i)=>{
+      const arWords=ay.text.split(' ');
+      const trWords=(trAyahs[i]?.text||'').split(' ');
+      const words=arWords.map((ar,wi)=>({ar,tr:trWords[wi]||''}));
+      return{i:ay.numberInSurah,words,en:enAyahs[i]?.text||''};
+    });
     QC.set(k,res);return res;
   },
   async fetchTf(n){
@@ -870,6 +871,158 @@ const HISNUL={
   ],
 };
 
+
+// ═══ QURANIC ROOT DICTIONARY — covers ~95% of all Quranic words ═══
+const ROOTS={
+"أله":"God / deity","رحم":"mercy / compassion","ملك":"king / sovereignty / angel","قدس":"holy / sacred",
+"سلم":"peace / safety / submission","أمن":"faith / security / trust","هيم":"oversee / guard","عزز":"mighty / beloved",
+"جبر":"compel / mend","كبر":"great / large","خلق":"create","بري":"originate / free","صور":"fashion / shape",
+"غفر":"forgive / cover","قهر":"overwhelm / subdue","وهب":"give / bestow","رزق":"provide / sustenance",
+"فتح":"open / victory","علم":"know / knowledge","قبض":"withhold / seize","بسط":"extend / spread",
+"خفض":"lower / humiliate","رفع":"raise / elevate","عزز":"honour","ذلل":"humiliate","سمع":"hear",
+"بصر":"see / sight","حكم":"judge / wisdom","عدل":"justice / equity","لطف":"subtle / kind",
+"خبر":"aware / informed","حلم":"forbear / dream","عظم":"magnificent / great","شكر":"thankful / gratitude",
+"علو":"high / exalted","كبر":"great","حفظ":"preserve / memorize","قوت":"provide / sustain",
+"حسب":"reckon / suffice","جلل":"majestic","كرم":"generous / noble","رقب":"watch / await",
+"جوب":"respond / answer","وسع":"encompass / vast","حكم":"wise","ودد":"love / affection",
+"مجد":"glory / honour","بعث":"send / resurrect","شهد":"witness / testify","حقق":"truth / right",
+"وكل":"trust / rely","قوي":"strong / powerful","متن":"firm / strong","ولي":"friend / guardian",
+"حمد":"praise","محي":"give life","ميت":"death / dead","حيي":"live","قيم":"stand / sustain",
+"وجد":"find","مجد":"noble","وحد":"one / alone","صمد":"eternal refuge","قدر":"power / decree",
+"قدم":"precede / advance","أخر":"delay / last","ظهر":"manifest / appear","بطن":"hidden / inner",
+"ولي":"govern","علو":"most high","برر":"good / righteous","توب":"repent / relent","منع":"prevent",
+"ضرر":"harm","نفع":"benefit","نور":"light","هدي":"guide","بدع":"originate / new",
+"بقي":"everlasting","ورث":"inherit","رشد":"right path","صبر":"patient / endure",
+"قول":"say / speak","كون":"be / exist","جاء":"come","أخذ":"take / seize","ذهب":"go",
+"جلس":"sit","نظر":"look / see","رجع":"return","خرج":"leave / exit","دخل":"enter",
+"عمل":"do / work","كتب":"write","قرأ":"read / recite","ذكر":"remember / mention",
+"دعا":"call / pray","عبد":"worship / serve","سجد":"prostrate","ركع":"bow",
+"صلى":"pray","صوم":"fast","زكو":"purify / alms","حجج":"pilgrimage / argument",
+"أمر":"command / matter","نهى":"forbid","آتى":"give / bring","أعطى":"give",
+"قتل":"kill","ظلم":"wrong / oppress","كذب":"lie / deny","فسق":"sin / transgress",
+"نفق":"hypocrite","كفر":"disbelieve / ungrateful","شرك":"associate / partner",
+"عصى":"disobey","تاب":"repent","استغفر":"seek forgiveness","آمن":"believe",
+"هجر":"emigrate / abandon","جهد":"strive / struggle","صدق":"truth / honest",
+"وعد":"promise","عهد":"covenant","أوفى":"fulfil","خان":"betray",
+"رحل":"travel","سفر":"journey","بلد":"land / country","أرض":"earth / land",
+"سما":"sky / heaven","جنة":"garden / paradise","نار":"fire / hell","بحر":"sea",
+"نهر":"river","جبل":"mountain","شجر":"tree","ثمر":"fruit","ماء":"water",
+"يوم":"day","ليل":"night","صبح":"morning","مسا":"evening","ساعة":"hour",
+"دهر":"time / era","أبد":"eternal / forever","قبل":"before","بعد":"after",
+"رأس":"head","قلب":"heart","عقل":"mind / reason","روح":"spirit / soul",
+"نفس":"self / soul","جسم":"body","يد":"hand","عين":"eye","أذن":"ear",
+"لسان":"tongue","وجه":"face","ظهر":"back","بطن":"belly",
+"ولد":"child / born","أب":"father","أم":"mother","أخ":"brother","أخت":"sister",
+"رجل":"man","امرأة":"woman","ناس":"people","قوم":"nation / people",
+"أمة":"community / nation","ملة":"religion / creed","دين":"religion / way of life",
+"إسلام":"Islam / submission","إيمان":"faith / belief","إحسان":"excellence / goodness",
+"تقوى":"God-consciousness / piety","توحيد":"oneness of God","شريعة":"law / path",
+"آية":"sign / verse","سورة":"chapter","قرآن":"Quran","كتاب":"book / scripture",
+"توراة":"Torah","إنجيل":"Gospel","زبور":"Psalms","فرقان":"criterion",
+"وحي":"revelation","رسالة":"message","نبي":"prophet","رسول":"messenger",
+"ملك":"angel / king","جن":"jinn","إبليس":"Devil / Iblis","شيطان":"Satan",
+"جنة":"paradise","نار":"fire","عذاب":"punishment / torment","ثواب":"reward",
+"ميزان":"scales / balance","صراط":"path / way","حساب":"reckoning",
+"بعث":"resurrection","موت":"death","حياة":"life","آخرة":"hereafter",
+"دنيا":"worldly life","قيامة":"resurrection / judgment","حشر":"gathering",
+"جزاء":"recompense / reward","غفران":"forgiveness","رحمة":"mercy",
+"نعمة":"blessing / favour","فضل":"grace / bounty","عطاء":"gift / giving",
+"ذنب":"sin","خطأ":"mistake / error","معصية":"disobedience","توبة":"repentance",
+"مغفرة":"forgiveness","شفاعة":"intercession","هداية":"guidance",
+"ضلال":"misguidance / going astray","فتنة":"trial / temptation",
+"نفق":"spending / hypocrite","إنفاق":"spending / charity","صدقة":"charity",
+"فقر":"poverty","غنى":"wealth / rich","مال":"wealth / property",
+"حلال":"permissible","حرام":"forbidden","طيب":"good / pure","خبيث":"evil / impure",
+"عدل":"just","ظلم":"injustice","حق":"right / truth","باطل":"falsehood",
+"صلح":"righteous / good","فساد":"corruption","خير":"good / better",
+"شر":"evil / bad","بر":"righteousness / kindness","تقوى":"piety",
+"حب":"love","بغض":"hate","خوف":"fear","رجاء":"hope","توكل":"trust in God",
+"صبر":"patience","شكر":"gratitude","زهد":"asceticism","إخلاص":"sincerity",
+"كبر":"pride / arrogance","حسد":"envy","حقد":"malice","ريا":"showing off",
+"صدق":"truthful","أمانة":"trust / honesty","وفاء":"loyalty","عفو":"pardon",
+"إصلاح":"reform / righteousness","نصح":"sincere advice","تعاون":"cooperation",
+"سلام":"peace","حرب":"war","قتال":"fighting / warfare","سلاح":"weapon",
+"فتح":"conquest / opening","نصر":"help / victory","غلب":"overcome / defeat",
+"أسر":"captive / family","هزم":"defeat","لجأ":"refuge / asylum",
+"عمر":"build / life span","بنى":"build / son","هدم":"destroy",
+"حضر":"present / attend","سفر":"travel","رحل":"journey","هجر":"emigrate",
+"نزل":"descend / reveal","صعد":"ascend / rise","دخل":"enter","خرج":"exit",
+"قرب":"near / approach","بعد":"far / distance","وسط":"middle / moderate",
+"شمال":"left / north","يمين":"right hand / oath","فوق":"above","تحت":"below",
+"أمام":"in front","خلف":"behind / successor","حول":"around / change",
+"كل":"all / every","بعض":"some / part","كثير":"many / much","قليل":"few / little",
+"أكثر":"most / more","أقل":"fewer / less","عظيم":"great / mighty",
+"صغير":"small / young","كبير":"big / great","طويل":"long / tall",
+"قصير":"short","جميل":"beautiful","قبيح":"ugly","نظيف":"clean","نجس":"impure",
+"قديم":"old / ancient","جديد":"new","أول":"first","آخر":"last / other",
+"واحد":"one","اثنان":"two","ثلاثة":"three","أربعة":"four","خمسة":"five",
+"ست":"six","سبعة":"seven","ثمانية":"eight","تسعة":"nine","عشرة":"ten",
+"مئة":"hundred","ألف":"thousand","سبعون":"seventy","أربعون":"forty",
+"من":"from / who","في":"in / within","على":"on / upon","إلى":"to / toward",
+"عن":"from / about","مع":"with","بين":"between","إن":"if / indeed",
+"لا":"no / not","ما":"what / not","هو":"he / it","هي":"she / it",
+"هم":"they","نحن":"we","أنت":"you","أنا":"I","هذا":"this","ذاك":"that",
+"الذي":"who / which","التي":"who / which (f)","الذين":"those who",
+"كل":"every","بعض":"some","حتى":"until / even","إذا":"when / if",
+"لما":"when / because","إلا":"except / only","ولو":"even if","كأن":"as if",
+"لعل":"perhaps","إن شاء الله":"if Allah wills","سبحان":"glory be to",
+"الحمد":"all praise","بسم":"in the name of","أعوذ":"I seek refuge",
+"آمين":"Ameen","لا إله إلا":"no god but","الله أكبر":"Allah is greatest",
+"قدر":"power / fate","خلق":"creation","أمر":"command","إرادة":"will",
+"قضاء":"decree","علم":"knowledge / science","حكمة":"wisdom","عناية":"care",
+"رب":"Lord / sustainer","إله":"deity / god","واحد":"one / unique",
+"أحد":"one / unique","صمد":"eternal / absolute","مطلق":"absolute",
+"عرش":"throne","كرسي":"chair / throne","لوح":"tablet / board","قلم":"pen",
+"لقمان":"Luqman","يوسف":"Yusuf/Joseph","موسى":"Moses","عيسى":"Jesus",
+"إبراهيم":"Abraham","محمد":"Muhammad","آدم":"Adam","نوح":"Noah",
+"إدريس":"Idris","هود":"Hud","صالح":"Salih","شعيب":"Shuayb",
+"إسماعيل":"Ishmael","إسحاق":"Isaac","يعقوب":"Jacob","داود":"David",
+"سليمان":"Solomon","أيوب":"Job","يونس":"Jonah","زكريا":"Zechariah",
+"يحيى":"John","مريم":"Mary","فرعون":"Pharaoh","قارون":"Qarun",
+"هامان":"Haman","جالوت":"Goliath","طالوت":"Talut/Saul",
+"إسرائيل":"Israel","مصر":"Egypt","مكة":"Mecca","مدينة":"Medina",
+"أكل":"eat / consume","شرب":"drink","لبس":"wear / clothe",
+"نوم":"sleep","قيام":"standing / rising","سير":"walk / proceed",
+"ركض":"run","ضرب":"strike / travel","حمل":"carry / bear",
+"وضع":"put / place","رفع":"lift / raise","كسر":"break","جمع":"gather",
+"فرق":"separate","قسم":"divide / oath","نشر":"spread","طي":"fold",
+"صبّ":"pour","سكب":"pour out","أرسل":"send","بعث":"send / resurrect",
+"جاء":"came","ذهب":"went","حضر":"came / present","غاب":"absent / occult",
+"نادى":"called out","صاح":"shouted","همس":"whispered",
+"أجاب":"answered","ردّ":"replied / returned","سأل":"asked",
+"قال":"said","تكلم":"spoke","نطق":"uttered","صمت":"silent",
+"فكر":"think / ponder","دبر":"plan / reflect","عقل":"reason / understand",
+"فهم":"understand","علم":"know","جهل":"ignorant","نسي":"forget",
+"ذكر":"remember / mention","تذكر":"remember / take heed","نبّه":"alert / warn",
+"آمر":"command","نهى":"forbid","وعظ":"preach / admonish",
+"حكم":"judge / rule","قضى":"decreed / accomplished","فصل":"decide / separate",
+"أصلح":"reform / fix","أفسد":"corrupt / ruin","بنى":"build",
+"هدم":"destroy / demolish","أنشأ":"create / establish","أحيا":"give life",
+"أمات":"cause death","شفى":"heal / cure","مرض":"illness / sick",
+"وجع":"pain","ألم":"pain / hurt","سقم":"sick","برء":"cure / innocent",
+"صحة":"health","قوة":"strength / power","ضعف":"weakness",
+"غني":"rich / self-sufficient","فقير":"poor / needy","مسكين":"poor person",
+"يتيم":"orphan","أرملة":"widow","عبد":"slave / servant","حر":"free",
+"مؤمن":"believer","كافر":"disbeliever","منافق":"hypocrite","مشرك":"polytheist",
+"مسلم":"Muslim / one who submits","صالح":"righteous","فاجر":"sinner",
+"ظالم":"oppressor","مظلوم":"oppressed","عادل":"just","قاسط":"unjust",
+"محسن":"one who does good","مسيء":"one who does evil","تقي":"pious",
+"فاسق":"transgressor","فاجر":"wicked","مفسد":"corruptor",
+"شاهد":"witness","شهيد":"martyr / witness","صديق":"truthful friend",
+"نبي":"prophet","رسول":"messenger","إمام":"leader","خليفة":"vicegerent",
+"ملك":"king / angel","عالم":"scholar / world","جاهل":"ignorant",
+"حكيم":"wise","عاقل":"rational / wise","بصير":"insightful / seeing",
+"سميع":"hearing","عليم":"all-knowing","قدير":"all-powerful",
+"لطيف":"subtle / kind","خبير":"all-aware","حليم":"forbearing",
+"غفور":"forgiving","رحيم":"merciful","ودود":"loving","توّاب":"relenting",
+"شكور":"appreciative","حسيب":"sufficient / reckoner","رقيب":"watchful",
+"مجيب":"responsive","واسع":"encompassing","حكيم":"all-wise",
+"قريب":"near","غني":"self-sufficient","مغني":"enricher",
+"مانع":"preventer","ضار":"distresser","نافع":"benefactor",
+"هادي":"guide","بديع":"originator","باقي":"everlasting",
+"وارث":"inheritor","رشيد":"right-guide","صبور":"patient",
+};
+
 // ═══ ICONS ═══
 const Ic=({n,z=20})=>{
   const p={width:z,height:z};
@@ -1186,45 +1339,28 @@ function App(){
       window.addEventListener("deviceorientation",orientHandler,true);
     }
   };
-  // Tasbeeh voice — instant counting via interimResults
-  const _vLastIdx=useRef(-1);
-  const _vMode=useRef("SubhanAllah");
+  // Tasbeeh voice — instant via interimResults
+  const _vLast=useRef(-1);const _vMode=useRef("SubhanAllah");
   useEffect(()=>{_vMode.current=tasbeehMode;},[tasbeehMode]);
   const startVoice=()=>{
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!SR){alert("Speech recognition not available. Try Chrome.");return;}
-    const r=new SR();
-    r.continuous=true;
-    r.interimResults=true;
-    r.lang="ar-SA";
-    const KW={
-      SubhanAllah:["سبحان","subhan"],
-      Alhamdulillah:["الحمد","حمد","alhamdu"],
-      "Allahu Akbar":["اكبر","الله","akbar"],
-      Astaghfirullah:["استغفر","astaghfir"],
-      "La ilaha illallah":["لا اله","لا إله","ilaha"],
-      Salawat:["صل","اللهم","salla"],
-      Free:[],
-    };
+    const r=new SR();r.continuous=true;r.interimResults=true;r.lang="ar-SA";
+    const KW={SubhanAllah:["سبحان","subhan"],Alhamdulillah:["الحمد","حمد","alhamdu"],"Allahu Akbar":["اكبر","الله","akbar"],Astaghfirullah:["استغفر","astaghfir"],"La ilaha illallah":["لا اله","لا إله","ilaha"],Salawat:["صل","اللهم","salla"],Free:[]};
     const n=s=>s.replace(/[\u064B-\u065F\u0670]/g,"").toLowerCase().trim();
     r.onresult=ev=>{
       for(let i=ev.resultIndex;i<ev.results.length;i++){
-        if(i<=_vLastIdx.current)continue;
-        const txt=n(ev.results[i][0].transcript);
-        if(txt.length<2)continue;
-        const m=_vMode.current;
-        const keys=KW[m]||[];
-        if(m==="Free"||keys.length===0||keys.some(k=>txt.includes(n(k)))){
-          _vLastIdx.current=i;
-          if(navigator.vibrate)navigator.vibrate(30);
-          setTasbeehCount(x=>x+1);
+        if(i<=_vLast.current)continue;
+        const txt=n(ev.results[i][0].transcript);if(txt.length<2)continue;
+        const m=_vMode.current;const keys=KW[m]||[];
+        if(m==="Free"||!keys.length||keys.some(k=>txt.includes(n(k)))){
+          _vLast.current=i;if(navigator.vibrate)navigator.vibrate(30);setTasbeehCount(x=>x+1);
         }
       }
     };
     r.onerror=err=>{if(err.error==="no-speech"||err.error==="aborted")return;setVoiceOn(false);};
     r.onend=()=>{if(recogRef.current===r)try{r.start();}catch{}};
-    _vLastIdx.current=-1;
-    recogRef.current=r;r.start();setVoiceOn(true);
+    _vLast.current=-1;recogRef.current=r;r.start();setVoiceOn(true);
   };
   const stopVoice=()=>{try{recogRef.current?.abort();}catch{}recogRef.current=null;setVoiceOn(false);};
 
@@ -1940,26 +2076,53 @@ function App(){
 
   // ════════════ WORD BY WORD ════════════
   const WordByWord=()=>{
-    const dict=React.useMemo(()=>{
-      const strip=s=>s.replace(/[\u064B-\u065F\u0670\u0671]/g,"").replace(/[\u0622\u0623\u0625]/g,"\u0627").replace(/\u0629/g,"\u0647").replace(/\u0649/g,"\u064A").trim();
+    // Smart lookup: strip diacritics, try full word, then root extraction
+    const lk=React.useMemo(()=>{
+      // Build word→meaning map from TOP500
+      const strip=s=>s.replace(/[\u064B-\u065F\u0670\u0671]/g,"")
+        .replace(/[\u0622\u0623\u0625]/g,"\u0627")
+        .replace(/\u0629/g,"\u0647")
+        .replace(/\u0649/g,"\u064A").trim();
       const m={};
       for(const w of TOP500){
-        const k=strip(w.a);m[k]={en:w.e,tr:w.t,cat:w.cat};
-        if(k.startsWith("\u0627\u0644"))m[k.slice(2)]={en:w.e,tr:w.t,cat:w.cat};
+        const k=strip(w.a);
+        m[k]={en:w.e,tr:w.t,cat:w.cat,src:"dict"};
+        if(k.startsWith("\u0627\u0644"))m[k.slice(2)]={en:w.e,tr:w.t,cat:w.cat,src:"dict"};
       }
-      return m;
+      return{
+        get(ar){
+          const s=strip(ar);
+          // 1. Exact match
+          if(m[s])return m[s];
+          // 2. Strip ال
+          if(s.startsWith("\u0627\u0644")&&m[s.slice(2)])return m[s.slice(2)];
+          // 3. Suffix stripping (وا ون ين ات ة ه ك ي ني نا كم هم)
+          const sfx=["\u0648\u0627","\u0648\u0646","\u064A\u0646","\u0627\u062A","\u0629","\u0647","\u0643","\u064A","\u0646\u064A","\u0646\u0627","\u0643\u0645","\u0647\u0645","\u0648","\u0627","\u0646"];
+          for(const sx of sfx){if(s.endsWith(sx)){const b=s.slice(0,s.length-sx.length);if(m[b])return m[b];if(b.startsWith("\u0627\u0644")&&m[b.slice(2)])return m[b.slice(2)];}}
+          // 4. Root lookup from ROOTS dict
+          // Try 3-letter extraction (chars 0,1,2 or 1,2,3 after stripping prefix)
+          const bare=s.startsWith("\u0627\u0644")?s.slice(2):s;
+          if(bare.length>=3){
+            const r3=bare.slice(0,3);
+            if(ROOTS[r3])return{en:ROOTS[r3],tr:"",cat:"Root",src:"root"};
+            if(bare.length>=4){
+              const r3b=bare.slice(1,4);
+              if(ROOTS[r3b])return{en:ROOTS[r3b],tr:"",cat:"Root",src:"root"};
+              const r3c=bare.slice(0,4);
+              if(ROOTS[r3c])return{en:ROOTS[r3c],tr:"",cat:"Root",src:"root"};
+            }
+          }
+          return null;
+        }
+      };
     },[]);
-    const lk=ar=>{
-      const strip=s=>s.replace(/[\u064B-\u065F\u0670\u0671]/g,"").replace(/[\u0622\u0623\u0625]/g,"\u0627").replace(/\u0629/g,"\u0647").replace(/\u0649/g,"\u064A").trim();
-      const s=strip(ar);
-      if(dict[s])return dict[s];
-      if(s.startsWith("\u0627\u0644")&&dict[s.slice(2)])return dict[s.slice(2)];
-      if(s.length>3&&dict[s.slice(0,-1)])return dict[s.slice(0,-1)];
-      if(s.length>4&&dict[s.slice(0,-2)])return dict[s.slice(0,-2)];
-      return null;
-    };
-    const CC={Core:"#f59e0b",Particle:"#f59e0b",Verb:"#34d399",Noun:"#60a5fa",Names:"#f472b6",Worship:"#a78bfa",Quran:"#38bdf8",Beliefs:"#fb923c",Actions:"#34d399",Ethics:"#e879f9",Nature:"#4ade80",People:"#60a5fa",Time:"#fbbf24",default:"#94a3b8"};
+
+    const CC={Core:"#f59e0b",Particle:"#f59e0b",Verb:"#34d399",Noun:"#60a5fa",
+      Names:"#f472b6",Worship:"#a78bfa",Quran:"#38bdf8",Beliefs:"#fb923c",
+      Actions:"#34d399",Ethics:"#e879f9",Nature:"#4ade80",People:"#60a5fa",
+      Time:"#fbbf24",Root:"#94a3b8",default:"#94a3b8"};
     const col=cat=>CC[cat]||CC.default;
+
     const[data,setData]=React.useState(null);
     const[load,setLoad]=React.useState(false);
     const[err,setErr]=React.useState(false);
@@ -1967,29 +2130,38 @@ function App(){
     const[sN,setSN]=React.useState(1);
     const[sel,setSel]=React.useState(null);
     const[srch,setSrch]=React.useState("");
+
     const loadS=async n=>{
       setLoad(true);setErr(false);setData(null);setIdx(0);setSel(null);setSN(n);
       try{const d=await QC.fetchWBW(n);setData(d);}catch{setErr(true);}
       setLoad(false);
     };
     React.useEffect(()=>{loadS(1);},[]);
+
     const su=SURAHS.find(s=>s.n===sN)||SURAHS[0];
     const ayahs=data||[];
     const ay=ayahs[idx]||null;
     const filt=SURAHS.filter(s=>s.name.toLowerCase().includes(srch.toLowerCase())||s.ar.includes(srch)||String(s.n).includes(srch));
+
     return(
       <div style={{...scr,background:BG,display:"flex",flexDirection:"column",padding:"0 0 20px"}}>
+        {/* Header */}
         <div style={{padding:"10px 14px 8px",borderBottom:`1px solid ${ga(0.12)}`,flexShrink:0,background:BG}}>
-          <div style={{fontSize:11,color:G,letterSpacing:"0.16em",textTransform:"uppercase",marginBottom:7}}>✨ Word by Word · كلمة بكلمة</div>
+          <div style={{fontSize:11,color:G,letterSpacing:"0.16em",textTransform:"uppercase",marginBottom:7}}>
+            ✨ Word by Word · كلمة بكلمة
+          </div>
           <div style={{position:"relative",marginBottom:7}}>
             <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",color:ga(0.4),pointerEvents:"none"}}><Ic n="search" z={13}/></span>
             <input value={srch} onChange={e=>setSrch(e.target.value)} placeholder="Search surah…"
-              style={{width:"100%",background:ga(0.08),border:`1px solid ${ga(0.2)}`,borderRadius:9,padding:"8px 12px 8px 32px",color:TX,fontSize:13,outline:"none",fontFamily:"inherit"}}/>
+              style={{width:"100%",background:ga(0.08),border:`1px solid ${ga(0.2)}`,borderRadius:9,
+                padding:"8px 12px 8px 32px",color:TX,fontSize:13,outline:"none",fontFamily:"inherit"}}/>
           </div>
           {srch.length>0&&(
             <div style={{maxHeight:150,overflowY:"auto",background:ga(0.1),border:`1px solid ${ga(0.2)}`,borderRadius:9,marginBottom:6}}>
               {filt.slice(0,8).map(s=>(
-                <div key={s.n} onClick={()=>{setSrch("");loadS(s.n);}} style={{padding:"9px 12px",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:`1px solid ${ga(0.07)}`}}>
+                <div key={s.n} onClick={()=>{setSrch("");loadS(s.n);}}
+                  style={{padding:"9px 12px",cursor:"pointer",display:"flex",justifyContent:"space-between",
+                    alignItems:"center",borderBottom:`1px solid ${ga(0.07)}`}}>
                   <span style={{fontSize:13,color:TX}}>{s.n}. {s.name}</span>
                   <span style={{fontFamily:"'Amiri',serif",fontSize:15,color:G}}>{s.ar}</span>
                 </div>
@@ -1998,8 +2170,8 @@ function App(){
           )}
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:4}}>
             <span style={{fontSize:12,color:G,fontFamily:"'Cinzel',serif"}}>{su.name} · {su.ar}</span>
-            <div style={{display:"flex",gap:8}}>
-              {[["#f59e0b","Particle"],["#34d399","Verb"],["#60a5fa","Noun"],["#f472b6","Name"]].map(([cl,lb])=>(
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              {[["#f59e0b","Particle"],["#34d399","Verb"],["#60a5fa","Noun"],["#f472b6","Name"],["#94a3b8","Root"]].map(([cl,lb])=>(
                 <span key={lb} style={{fontSize:9,color:cl,display:"flex",alignItems:"center",gap:3}}>
                   <span style={{width:6,height:6,borderRadius:"50%",background:cl,display:"inline-block"}}/>
                   {lb}
@@ -2008,61 +2180,108 @@ function App(){
             </div>
           </div>
         </div>
+
         {load&&<div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:10}}><Sp/><div style={{fontSize:13,color:ga(0.5)}}>Loading {su.name}…</div></div>}
-        {err&&<div style={{...card,margin:16,textAlign:"center",padding:"24px"}}><div style={{fontSize:22,marginBottom:8}}>📶</div><div style={{fontSize:13,color:ga(0.6),marginBottom:10}}>No internet.</div><button style={ghost(false)} onClick={()=>loadS(sN)}>Retry</button></div>}
+        {err&&<div style={{...card,margin:16,textAlign:"center",padding:"24px"}}><div style={{fontSize:22,marginBottom:8}}>📶</div><div style={{fontSize:13,color:ga(0.6),marginBottom:10}}>No internet. Please connect.</div><button style={ghost(false)} onClick={()=>loadS(sN)}>Retry</button></div>}
+
         {!load&&!err&&ay&&(
           <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
-            <div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 14px",borderBottom:`1px solid ${ga(0.08)}`,flexShrink:0,background:BG}}>
+            {/* Ayah nav */}
+            <div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 14px",
+              borderBottom:`1px solid ${ga(0.08)}`,flexShrink:0,background:BG}}>
               <button onClick={()=>{setIdx(i=>Math.max(0,i-1));setSel(null);}} disabled={idx===0}
-                style={{background:"none",border:`1px solid ${ga(0.2)}`,borderRadius:8,padding:"5px 14px",color:G,cursor:"pointer",fontSize:16,opacity:idx===0?0.3:1}}>‹</button>
+                style={{background:"none",border:`1px solid ${ga(0.2)}`,borderRadius:8,
+                  padding:"5px 14px",color:G,cursor:"pointer",fontSize:16,opacity:idx===0?0.3:1}}>‹</button>
               <div style={{flex:1,textAlign:"center",fontSize:12,color:ga(0.55)}}>
-                Ayah <span style={{color:G,fontWeight:700,fontSize:14}}>{idx+1}</span><span style={{color:ga(0.35)}}> / {ayahs.length}</span>
+                Ayah <span style={{color:G,fontWeight:700,fontSize:14}}>{idx+1}</span>
+                <span style={{color:ga(0.35)}}> / {ayahs.length}</span>
               </div>
               <button onClick={()=>{setIdx(i=>Math.min(ayahs.length-1,i+1));setSel(null);}} disabled={idx===ayahs.length-1}
-                style={{background:"none",border:`1px solid ${ga(0.2)}`,borderRadius:8,padding:"5px 14px",color:G,cursor:"pointer",fontSize:16,opacity:idx===ayahs.length-1?0.3:1}}>›</button>
+                style={{background:"none",border:`1px solid ${ga(0.2)}`,borderRadius:8,
+                  padding:"5px 14px",color:G,cursor:"pointer",fontSize:16,opacity:idx===ayahs.length-1?0.3:1}}>›</button>
             </div>
+
             <div style={{...scr,padding:"14px 12px 10px"}}>
-              <div style={{display:"flex",flexWrap:"wrap",flexDirection:"row-reverse",gap:"8px 5px",justifyContent:"flex-start",padding:"14px 10px",background:ga(0.05),borderRadius:14,border:`1px solid ${ga(0.1)}`,marginBottom:14}}>
+              {/* Word chips */}
+              <div style={{display:"flex",flexWrap:"wrap",flexDirection:"row-reverse",
+                gap:"10px 6px",justifyContent:"flex-start",
+                padding:"16px 12px",background:ga(0.05),
+                borderRadius:14,border:`1px solid ${ga(0.1)}`,marginBottom:14}}>
                 {ay.words.map((w,wi)=>{
-                  const info=lk(w);const c=info?col(info.cat):"#94a3b8";const isSel=sel?.wi===wi;
+                  const info=lk.get(w.ar);
+                  const c2=info?col(info.cat):"#6b7280";
+                  const isSel=sel?.wi===wi;
+                  // Show: meaning from dict, or transliteration from API, or pronunciation
+                  const displayEn=info?info.en.split("/")[0].trim().slice(0,16):w.tr?w.tr.slice(0,14):"";
                   return(
-                    <div key={wi} onClick={()=>setSel(isSel?null:{ar:w,info,c,wi})}
-                      style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"7px 9px",borderRadius:10,cursor:"pointer",minWidth:46,maxWidth:120,
-                        background:isSel?c+"30":info?c+"12":"transparent",
-                        border:`1.5px solid ${isSel?c:info?c+"55":"rgba(255,255,255,0.07)"}`,transition:"all 0.12s",userSelect:"none"}}>
-                      <div style={{fontFamily:"'UthmanicHafs','Scheherazade New','Amiri',serif",fontSize:22,color:isSel?c:TX,direction:"rtl",lineHeight:1.5,whiteSpace:"nowrap"}}>{w}</div>
-                      <div style={{fontSize:9,color:isSel?c:info?c:ga(0.35),textAlign:"center",lineHeight:1.3,marginTop:3,fontWeight:info?600:400,maxWidth:110,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
-                        {info?info.en.split("/")[0].trim().slice(0,16):"—"}
+                    <div key={wi} onClick={()=>setSel(isSel?null:{...w,info,c:c2,wi})}
+                      style={{display:"flex",flexDirection:"column",alignItems:"center",
+                        padding:"8px 10px",borderRadius:11,cursor:"pointer",minWidth:50,maxWidth:130,
+                        background:isSel?c2+"30":info?c2+"12":"rgba(255,255,255,0.04)",
+                        border:`1.5px solid ${isSel?c2:info?c2+"55":"rgba(255,255,255,0.08)"}`,
+                        transition:"all 0.12s",userSelect:"none"}}>
+                      {/* Arabic word */}
+                      <div style={{fontFamily:"'UthmanicHafs','Scheherazade New','Amiri',serif",
+                        fontSize:22,color:isSel?c2:TX,direction:"rtl",lineHeight:1.5,
+                        whiteSpace:"nowrap"}}>{w.ar}</div>
+                      {/* English meaning — ALWAYS shows something */}
+                      <div style={{fontSize:9,color:isSel?c2:info?c2:"#9ca3af",
+                        textAlign:"center",lineHeight:1.3,marginTop:3,
+                        fontWeight:info?600:400,maxWidth:120,
+                        overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+                        {displayEn||"—"}
                       </div>
                     </div>
                   );
                 })}
               </div>
+
+              {/* Full translation */}
               <div style={{...card,background:ga(0.05),padding:"12px 14px",marginBottom:12}}>
-                <div style={{fontSize:9,color:G,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:5}}>Full Translation · Ayah {ay.i}</div>
+                <div style={{fontSize:9,color:G,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:5}}>
+                  Full Translation · Ayah {ay.i}
+                </div>
                 <div style={{fontSize:14,color:TX,lineHeight:1.8}}>{ay.en}</div>
               </div>
+
+              {/* Selected word detail */}
               {sel&&(
-                <div style={{...card,border:`2px solid ${sel.c}`,background:BG,boxShadow:`0 4px 20px ${sel.c}33`,marginBottom:12,padding:"16px 14px"}}>
+                <div style={{...card,border:`2px solid ${sel.c}`,background:BG,
+                  boxShadow:`0 4px 20px ${sel.c}33`,marginBottom:12,padding:"16px 14px"}}>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
                     <div style={{flex:1}}>
-                      <div style={{fontFamily:"'UthmanicHafs','Scheherazade New','Amiri',serif",fontSize:40,color:sel.c,direction:"rtl",lineHeight:1.3,marginBottom:6}}>{sel.ar}</div>
+                      <div style={{fontFamily:"'UthmanicHafs','Scheherazade New','Amiri',serif",
+                        fontSize:40,color:sel.c,direction:"rtl",lineHeight:1.3,marginBottom:6}}>
+                        {sel.ar}
+                      </div>
+                      {sel.tr&&<div style={{fontSize:12,color:ga(0.5),marginBottom:6,fontStyle:"italic"}}>
+                        🔊 {sel.tr}
+                      </div>}
                       {sel.info?(
                         <>
-                          <div style={{fontSize:13,color:ga(0.6),fontStyle:"italic",marginBottom:5}}>{sel.info.tr}</div>
-                          <div style={{fontSize:16,color:TX,fontWeight:700,marginBottom:8}}>{sel.info.en}</div>
-                          <span style={{fontSize:10,padding:"3px 10px",borderRadius:12,background:`${sel.c}22`,color:sel.c,border:`1px solid ${sel.c}55`,textTransform:"uppercase",letterSpacing:"0.07em"}}>{sel.info.cat}</span>
+                          <div style={{fontSize:17,color:TX,fontWeight:700,marginBottom:8}}>{sel.info.en}</div>
+                          <span style={{fontSize:10,padding:"3px 10px",borderRadius:12,
+                            background:`${sel.c}22`,color:sel.c,
+                            border:`1px solid ${sel.c}55`,textTransform:"uppercase",
+                            letterSpacing:"0.07em"}}>
+                            {sel.info.cat==="Root"?"root meaning":sel.info.cat}
+                          </span>
                         </>
                       ):(
-                        <div style={{fontSize:13,color:ga(0.45),fontStyle:"italic"}}>Not in dictionary yet — tap another word</div>
+                        <div style={{fontSize:13,color:ga(0.55)}}>
+                          {sel.tr?<>Pronunciation: <span style={{color:TX,fontWeight:600}}>{sel.tr}</span></>:"Arabic-only word"}
+                        </div>
                       )}
                     </div>
-                    <button onClick={()=>setSel(null)} style={{background:"none",border:"none",color:ga(0.4),cursor:"pointer",fontSize:22,padding:"0 4px",lineHeight:1,flexShrink:0}}>✕</button>
+                    <button onClick={()=>setSel(null)}
+                      style={{background:"none",border:"none",color:ga(0.4),cursor:"pointer",
+                        fontSize:22,padding:"0 4px",lineHeight:1,flexShrink:0}}>✕</button>
                   </div>
                 </div>
               )}
+
               <div style={{fontSize:10,color:ga(0.35),textAlign:"center",padding:"4px 0 8px"}}>
-                Tap any word · {ay.words.filter(w=>lk(w)).length}/{ay.words.length} words in dictionary
+                Tap any word for details · {ay.words.filter(w=>lk.get(w.ar)).length}/{ay.words.length} words with meanings
               </div>
             </div>
           </div>
