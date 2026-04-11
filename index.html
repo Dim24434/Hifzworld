@@ -44,10 +44,16 @@ html,body{height:100%;background:#0a0f1e;color:#e8dcc8;font-family:'Crimson Pro'
 </style>
 </head>
 <body>
-<div id="app"></div>
+<div id="app">
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#0a0f1e;color:#c5a252;font-family:serif;gap:16px;">
+    <div style="font-size:48px;">📖</div>
+    <div style="font-size:18px;letter-spacing:0.15em;">Hifz Companion</div>
+    <div style="font-size:13px;opacity:0.5;">Loading…</div>
+  </div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
 <script type="text/babel">
 const{useState,useEffect,useRef,useMemo,useCallback}=React;
 
@@ -74,14 +80,12 @@ const QC={
   },
   async fetchWBW(n){
     const k='wbw'+n;const cached=QC.get(k);if(cached)return cached;
-    const r=await fetch(`https://api.alquran.cloud/v1/surah/${n}/editions/quran-uthmani,en.sahih`);
+    const r=await fetch('https://api.alquran.cloud/v1/surah/'+n+'/editions/quran-uthmani,en.sahih');
     const d=await r.json();if(!d.data)throw new Error();
-    const result=d.data[0].ayahs.map((ay,i)=>({
-      i:ay.numberInSurah,
-      words:ay.text.split(' '),
-      en:d.data[1].ayahs[i]?.text||''
+    const res=d.data[0].ayahs.map((ay,i)=>({
+      i:ay.numberInSurah,words:ay.text.split(' '),en:d.data[1].ayahs[i]?.text||''
     }));
-    QC.set(k,result);return result;
+    QC.set(k,res);return res;
   },
   async fetchTf(n){
     const cached=QC.getTf(n);if(cached)return cached;
@@ -929,8 +933,7 @@ function App(){
 
   // Navigation
   const[screen,setScreen]=useState("home");
-  // Word-by-Word screen
-  const[wbwSurahN,setWbwSurahN]=useState(1);
+  const[wbwN,setWbwN]=useState(1);
   const[wbwData,setWbwData]=useState(null);
   const[wbwLoad,setWbwLoad]=useState(false);
   const[wbwErr,setWbwErr]=useState(false);
@@ -1183,46 +1186,44 @@ function App(){
       window.addEventListener("deviceorientation",orientHandler,true);
     }
   };
-  // Tasbeeh voice — fires on EVERY utterance instantly using interim results
-  const _tLastIdx=useRef(-1);
-  const _tModeRef=useRef("SubhanAllah");
-  useEffect(()=>{_tModeRef.current=tasbeehMode;},[tasbeehMode]);
+  // Tasbeeh voice — instant counting via interimResults
+  const _vLastIdx=useRef(-1);
+  const _vMode=useRef("SubhanAllah");
+  useEffect(()=>{_vMode.current=tasbeehMode;},[tasbeehMode]);
   const startVoice=()=>{
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!SR){alert("Speech recognition not supported. Use Chrome or Safari.");return;}
+    if(!SR){alert("Speech recognition not available. Try Chrome.");return;}
     const r=new SR();
     r.continuous=true;
-    r.interimResults=true;   // KEY: fire as you speak, not after long pause
+    r.interimResults=true;
     r.lang="ar-SA";
-    r.maxAlternatives=1;
-    const KEYS={
-      SubhanAllah:["سبحان","subhan","suban"],
-      Alhamdulillah:["الحمد","حمد","alhamdu","hamdulillah"],
-      "Allahu Akbar":["اكبر","الله","akbar","allahu"],
-      Astaghfirullah:["استغفر","astaghfir","staghfir"],
-      "La ilaha illallah":["لا اله","لا إله","ilaha","la ilaha"],
-      Salawat:["صل","اللهم","salla","salawat"],
+    const KW={
+      SubhanAllah:["سبحان","subhan"],
+      Alhamdulillah:["الحمد","حمد","alhamdu"],
+      "Allahu Akbar":["اكبر","الله","akbar"],
+      Astaghfirullah:["استغفر","astaghfir"],
+      "La ilaha illallah":["لا اله","لا إله","ilaha"],
+      Salawat:["صل","اللهم","salla"],
       Free:[],
     };
-    const norm=s=>s.replace(/[\u064B-\u065F\u0670]/g,"").toLowerCase().trim();
+    const n=s=>s.replace(/[\u064B-\u065F\u0670]/g,"").toLowerCase().trim();
     r.onresult=ev=>{
       for(let i=ev.resultIndex;i<ev.results.length;i++){
-        if(i<=_tLastIdx.current)continue;// already counted
-        const txt=norm(ev.results[i][0].transcript);
+        if(i<=_vLastIdx.current)continue;
+        const txt=n(ev.results[i][0].transcript);
         if(txt.length<2)continue;
-        const mode=_tModeRef.current;
-        const keys=KEYS[mode]||[];
-        const match=mode==="Free"||keys.length===0||keys.some(k=>txt.includes(norm(k)));
-        if(match){
-          _tLastIdx.current=i;
+        const m=_vMode.current;
+        const keys=KW[m]||[];
+        if(m==="Free"||keys.length===0||keys.some(k=>txt.includes(n(k)))){
+          _vLastIdx.current=i;
           if(navigator.vibrate)navigator.vibrate(30);
-          setTasbeehCount(n=>n+1);
+          setTasbeehCount(x=>x+1);
         }
       }
     };
     r.onerror=err=>{if(err.error==="no-speech"||err.error==="aborted")return;setVoiceOn(false);};
     r.onend=()=>{if(recogRef.current===r)try{r.start();}catch{}};
-    _tLastIdx.current=-1;
+    _vLastIdx.current=-1;
     recogRef.current=r;r.start();setVoiceOn(true);
   };
   const stopVoice=()=>{try{recogRef.current?.abort();}catch{}recogRef.current=null;setVoiceOn(false);};
@@ -1413,7 +1414,6 @@ function App(){
       {prayerTimes&&(()=>{const PNAMES=["Fajr","Dhuhr","Asr","Maghrib","Isha"];const now2=new Date();const nowMin2=now2.getHours()*60+now2.getMinutes();const toMin2=s=>{const[h,m]=s.split(":").map(Number);return h*60+m;};const nxt=PNAMES.reduce((acc,n)=>{const pm=toMin2(prayerTimes[n]);const diff=pm>nowMin2?pm-nowMin2:pm+1440-nowMin2;return(!acc||diff<acc.diff)?{name:n,diff,time:prayerTimes[n]}:acc;},null);return nxt?(<div onClick={()=>{setToolTab("prayer");navTo("tools");}} style={{...card,background:"rgba(197,162,82,0.06)",border:"1px solid rgba(197,162,82,0.2)",display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12,cursor:"pointer",padding:"11px 14px"}}><div><div style={{fontSize:9,color:ga(0.45),textTransform:"uppercase",letterSpacing:"0.12em"}}>Next Prayer</div><div style={{fontSize:16,color:G,fontFamily:"'Cinzel',serif",fontWeight:700}}>{nxt.name} · {nxt.time}</div></div><Ic n="clock" z={20} c={G}/></div>):null;})()}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
         <button style={{...gBtn,justifyContent:"center",padding:"12px 8px",fontSize:12}} onClick={()=>navTo("surahs")}><Ic n="quran" z={16}/> Study</button>
-        <button style={{background:"linear-gradient(135deg,#1d4ed8,#3b82f6)",color:"#fff",border:"none",borderRadius:11,padding:"12px 8px",fontSize:12,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,fontFamily:"'Cinzel',serif"}} onClick={()=>navTo("wbw")}><Ic n="sparkle" z={16}/> Words</button>
         <button style={{background:`linear-gradient(135deg,${P},#8e44ad)`,color:"#fff",border:"none",borderRadius:11,padding:"12px 8px",fontSize:12,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,fontFamily:"'Cinzel',serif"}} onClick={()=>navTo("mushaf")}><Ic n="read" z={16}/> Read</button>
         <button style={{background:`linear-gradient(135deg,${T},#45b7aa)`,color:"#0a1e1e",border:"none",borderRadius:11,padding:"12px 8px",fontSize:12,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,fontFamily:"'Cinzel',serif"}} onClick={()=>navTo("arabic")}><Ic n="lesson" z={16}/> Arabic</button>
       </div>
@@ -1940,97 +1940,62 @@ function App(){
 
   // ════════════ WORD BY WORD ════════════
   const WordByWord=()=>{
-    // Build lookup dict from TOP500: stripped Arabic → meaning
     const dict=React.useMemo(()=>{
-      const strip=s=>s
-        .replace(/[ً-ٰٟٱ]/g,"")
-        .replace(/[آأإ]/g,"ا")
-        .replace(/ة/g,"ه")
-        .replace(/ى/g,"ي")
-        .trim();
+      const strip=s=>s.replace(/[\u064B-\u065F\u0670\u0671]/g,"").replace(/[\u0622\u0623\u0625]/g,"\u0627").replace(/\u0629/g,"\u0647").replace(/\u0649/g,"\u064A").trim();
       const m={};
       for(const w of TOP500){
-        const k=strip(w.a);
-        const v={en:w.e,tr:w.t,cat:w.cat};
-        m[k]=v;
-        if(k.startsWith("ال"))m[k.slice(2)]=v;// strip ال
+        const k=strip(w.a);m[k]={en:w.e,tr:w.t,cat:w.cat};
+        if(k.startsWith("\u0627\u0644"))m[k.slice(2)]={en:w.e,tr:w.t,cat:w.cat};
       }
       return m;
     },[]);
-
-    const lookup=ar=>{
-      const strip=s=>s.replace(/[ً-ٰٟٱ]/g,"").replace(/[آأإ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").trim();
+    const lk=ar=>{
+      const strip=s=>s.replace(/[\u064B-\u065F\u0670\u0671]/g,"").replace(/[\u0622\u0623\u0625]/g,"\u0627").replace(/\u0629/g,"\u0647").replace(/\u0649/g,"\u064A").trim();
       const s=strip(ar);
       if(dict[s])return dict[s];
-      if(s.startsWith("ال")&&dict[s.slice(2)])return dict[s.slice(2)];
-      // try strip last char (suffix)
+      if(s.startsWith("\u0627\u0644")&&dict[s.slice(2)])return dict[s.slice(2)];
       if(s.length>3&&dict[s.slice(0,-1)])return dict[s.slice(0,-1)];
       if(s.length>4&&dict[s.slice(0,-2)])return dict[s.slice(0,-2)];
       return null;
     };
-
-    const COLORS={
-      Core:"#f59e0b",Particle:"#f59e0b",Verb:"#34d399",
-      Noun:"#60a5fa",Names:"#f472b6",Worship:"#a78bfa",
-      Quran:"#38bdf8",Beliefs:"#fb923c",Actions:"#34d399",
-      Ethics:"#e879f9",Nature:"#4ade80",People:"#60a5fa",
-      Time:"#fbbf24",default:"#94a3b8"
-    };
-    const col=cat=>COLORS[cat]||COLORS.default;
-
+    const CC={Core:"#f59e0b",Particle:"#f59e0b",Verb:"#34d399",Noun:"#60a5fa",Names:"#f472b6",Worship:"#a78bfa",Quran:"#38bdf8",Beliefs:"#fb923c",Actions:"#34d399",Ethics:"#e879f9",Nature:"#4ade80",People:"#60a5fa",Time:"#fbbf24",default:"#94a3b8"};
+    const col=cat=>CC[cat]||CC.default;
     const[data,setData]=React.useState(null);
     const[load,setLoad]=React.useState(false);
     const[err,setErr]=React.useState(false);
     const[idx,setIdx]=React.useState(0);
-    const[surahN,setSurahN]=React.useState(1);
+    const[sN,setSN]=React.useState(1);
     const[sel,setSel]=React.useState(null);
     const[srch,setSrch]=React.useState("");
-
     const loadS=async n=>{
-      setLoad(true);setErr(false);setData(null);setIdx(0);setSel(null);setSurahN(n);
+      setLoad(true);setErr(false);setData(null);setIdx(0);setSel(null);setSN(n);
       try{const d=await QC.fetchWBW(n);setData(d);}catch{setErr(true);}
       setLoad(false);
     };
     React.useEffect(()=>{loadS(1);},[]);
-
-    const su=SURAHS.find(s=>s.n===surahN)||SURAHS[0];
+    const su=SURAHS.find(s=>s.n===sN)||SURAHS[0];
     const ayahs=data||[];
     const ay=ayahs[idx]||null;
-    const filtered=SURAHS.filter(s=>
-      s.name.toLowerCase().includes(srch.toLowerCase())||
-      s.ar.includes(srch)||String(s.n).includes(srch)
-    );
-
+    const filt=SURAHS.filter(s=>s.name.toLowerCase().includes(srch.toLowerCase())||s.ar.includes(srch)||String(s.n).includes(srch));
     return(
       <div style={{...scr,background:BG,display:"flex",flexDirection:"column",padding:"0 0 20px"}}>
-        {/* Header */}
         <div style={{padding:"10px 14px 8px",borderBottom:`1px solid ${ga(0.12)}`,flexShrink:0,background:BG}}>
-          <div style={{fontSize:11,color:G,letterSpacing:"0.16em",textTransform:"uppercase",marginBottom:7}}>
-            ✨ Word by Word · كلمة بكلمة
-          </div>
-          {/* Search */}
+          <div style={{fontSize:11,color:G,letterSpacing:"0.16em",textTransform:"uppercase",marginBottom:7}}>✨ Word by Word · كلمة بكلمة</div>
           <div style={{position:"relative",marginBottom:7}}>
             <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",color:ga(0.4),pointerEvents:"none"}}><Ic n="search" z={13}/></span>
-            <input value={srch} onChange={e=>setSrch(e.target.value)}
-              placeholder="Search surah name or number…"
-              style={{width:"100%",background:ga(0.08),border:`1px solid ${ga(0.2)}`,borderRadius:9,
-                padding:"8px 12px 8px 32px",color:TX,fontSize:13,outline:"none",fontFamily:"inherit"}}/>
+            <input value={srch} onChange={e=>setSrch(e.target.value)} placeholder="Search surah…"
+              style={{width:"100%",background:ga(0.08),border:`1px solid ${ga(0.2)}`,borderRadius:9,padding:"8px 12px 8px 32px",color:TX,fontSize:13,outline:"none",fontFamily:"inherit"}}/>
           </div>
-          {/* Dropdown results */}
           {srch.length>0&&(
             <div style={{maxHeight:150,overflowY:"auto",background:ga(0.1),border:`1px solid ${ga(0.2)}`,borderRadius:9,marginBottom:6}}>
-              {filtered.slice(0,8).map(s=>(
-                <div key={s.n} onClick={()=>{setSrch("");loadS(s.n);}}
-                  style={{padding:"9px 12px",cursor:"pointer",display:"flex",
-                    justifyContent:"space-between",alignItems:"center",
-                    borderBottom:`1px solid ${ga(0.07)}`}}>
+              {filt.slice(0,8).map(s=>(
+                <div key={s.n} onClick={()=>{setSrch("");loadS(s.n);}} style={{padding:"9px 12px",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:`1px solid ${ga(0.07)}`}}>
                   <span style={{fontSize:13,color:TX}}>{s.n}. {s.name}</span>
                   <span style={{fontFamily:"'Amiri',serif",fontSize:15,color:G}}>{s.ar}</span>
                 </div>
               ))}
             </div>
           )}
-          {/* Current surah + color legend */}
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:4}}>
             <span style={{fontSize:12,color:G,fontFamily:"'Cinzel',serif"}}>{su.name} · {su.ar}</span>
             <div style={{display:"flex",gap:8}}>
@@ -2043,107 +2008,61 @@ function App(){
             </div>
           </div>
         </div>
-
         {load&&<div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:10}}><Sp/><div style={{fontSize:13,color:ga(0.5)}}>Loading {su.name}…</div></div>}
-        {err&&<div style={{...card,margin:16,textAlign:"center",padding:"24px"}}><div style={{fontSize:22,marginBottom:8}}>📶</div><div style={{fontSize:13,color:ga(0.6),marginBottom:10}}>No internet. Please connect.</div><button style={ghost(false)} onClick={()=>loadS(surahN)}>Retry</button></div>}
-
+        {err&&<div style={{...card,margin:16,textAlign:"center",padding:"24px"}}><div style={{fontSize:22,marginBottom:8}}>📶</div><div style={{fontSize:13,color:ga(0.6),marginBottom:10}}>No internet.</div><button style={ghost(false)} onClick={()=>loadS(sN)}>Retry</button></div>}
         {!load&&!err&&ay&&(
           <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
-            {/* Ayah nav */}
-            <div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 14px",
-              borderBottom:`1px solid ${ga(0.08)}`,flexShrink:0,background:BG}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 14px",borderBottom:`1px solid ${ga(0.08)}`,flexShrink:0,background:BG}}>
               <button onClick={()=>{setIdx(i=>Math.max(0,i-1));setSel(null);}} disabled={idx===0}
-                style={{background:"none",border:`1px solid ${ga(0.2)}`,borderRadius:8,
-                  padding:"5px 14px",color:G,cursor:"pointer",fontSize:16,opacity:idx===0?0.3:1}}>‹</button>
+                style={{background:"none",border:`1px solid ${ga(0.2)}`,borderRadius:8,padding:"5px 14px",color:G,cursor:"pointer",fontSize:16,opacity:idx===0?0.3:1}}>‹</button>
               <div style={{flex:1,textAlign:"center",fontSize:12,color:ga(0.55)}}>
-                Ayah <span style={{color:G,fontWeight:700,fontSize:14}}>{idx+1}</span>
-                <span style={{color:ga(0.35)}}> / {ayahs.length}</span>
+                Ayah <span style={{color:G,fontWeight:700,fontSize:14}}>{idx+1}</span><span style={{color:ga(0.35)}}> / {ayahs.length}</span>
               </div>
               <button onClick={()=>{setIdx(i=>Math.min(ayahs.length-1,i+1));setSel(null);}} disabled={idx===ayahs.length-1}
-                style={{background:"none",border:`1px solid ${ga(0.2)}`,borderRadius:8,
-                  padding:"5px 14px",color:G,cursor:"pointer",fontSize:16,opacity:idx===ayahs.length-1?0.3:1}}>›</button>
+                style={{background:"none",border:`1px solid ${ga(0.2)}`,borderRadius:8,padding:"5px 14px",color:G,cursor:"pointer",fontSize:16,opacity:idx===ayahs.length-1?0.3:1}}>›</button>
             </div>
-
             <div style={{...scr,padding:"14px 12px 10px"}}>
-              {/* ── Word chips ── */}
-              <div style={{display:"flex",flexWrap:"wrap",flexDirection:"row-reverse",
-                gap:"8px 5px",justifyContent:"flex-start",
-                padding:"14px 10px",background:ga(0.05),
-                borderRadius:14,border:`1px solid ${ga(0.1)}`,marginBottom:14}}>
-                {ay.words.map((arWord,wi)=>{
-                  const info=lookup(arWord);
-                  const c=info?col(info.cat):"#94a3b8";
-                  const isSel=sel?.wi===wi;
+              <div style={{display:"flex",flexWrap:"wrap",flexDirection:"row-reverse",gap:"8px 5px",justifyContent:"flex-start",padding:"14px 10px",background:ga(0.05),borderRadius:14,border:`1px solid ${ga(0.1)}`,marginBottom:14}}>
+                {ay.words.map((w,wi)=>{
+                  const info=lk(w);const c=info?col(info.cat):"#94a3b8";const isSel=sel?.wi===wi;
                   return(
-                    <div key={wi}
-                      onClick={()=>setSel(isSel?null:{ar:arWord,info,c,wi})}
-                      style={{display:"flex",flexDirection:"column",alignItems:"center",
-                        padding:"7px 9px",borderRadius:10,cursor:"pointer",minWidth:46,maxWidth:120,
+                    <div key={wi} onClick={()=>setSel(isSel?null:{ar:w,info,c,wi})}
+                      style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"7px 9px",borderRadius:10,cursor:"pointer",minWidth:46,maxWidth:120,
                         background:isSel?c+"30":info?c+"12":"transparent",
-                        border:`1.5px solid ${isSel?c:info?c+"55":"rgba(255,255,255,0.07)"}`,
-                        transition:"all 0.12s",userSelect:"none"}}>
-                      {/* Arabic word — big */}
-                      <div style={{fontFamily:"'UthmanicHafs','Scheherazade New','Amiri',serif",
-                        fontSize:22,color:isSel?c:TX,direction:"rtl",lineHeight:1.5,
-                        whiteSpace:"nowrap"}}>
-                        {arWord}
-                      </div>
-                      {/* English meaning — always show, grey if unknown */}
-                      <div style={{fontSize:9,color:isSel?c:info?c:ga(0.35),
-                        textAlign:"center",lineHeight:1.3,marginTop:3,
-                        fontWeight:info?600:400,maxWidth:110,
-                        overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
-                        {info ? info.en.split("/")[0].trim().slice(0,16) : "—"}
+                        border:`1.5px solid ${isSel?c:info?c+"55":"rgba(255,255,255,0.07)"}`,transition:"all 0.12s",userSelect:"none"}}>
+                      <div style={{fontFamily:"'UthmanicHafs','Scheherazade New','Amiri',serif",fontSize:22,color:isSel?c:TX,direction:"rtl",lineHeight:1.5,whiteSpace:"nowrap"}}>{w}</div>
+                      <div style={{fontSize:9,color:isSel?c:info?c:ga(0.35),textAlign:"center",lineHeight:1.3,marginTop:3,fontWeight:info?600:400,maxWidth:110,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+                        {info?info.en.split("/")[0].trim().slice(0,16):"—"}
                       </div>
                     </div>
                   );
                 })}
               </div>
-
-              {/* Full verse translation */}
               <div style={{...card,background:ga(0.05),padding:"12px 14px",marginBottom:12}}>
                 <div style={{fontSize:9,color:G,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:5}}>Full Translation · Ayah {ay.i}</div>
                 <div style={{fontSize:14,color:TX,lineHeight:1.8}}>{ay.en}</div>
               </div>
-
-              {/* Selected word detail */}
               {sel&&(
-                <div style={{...card,border:`2px solid ${sel.c}`,background:BG,
-                  boxShadow:`0 4px 20px ${sel.c}33`,marginBottom:12,padding:"16px 14px"}}>
+                <div style={{...card,border:`2px solid ${sel.c}`,background:BG,boxShadow:`0 4px 20px ${sel.c}33`,marginBottom:12,padding:"16px 14px"}}>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
                     <div style={{flex:1}}>
-                      <div style={{fontFamily:"'UthmanicHafs','Scheherazade New','Amiri',serif",
-                        fontSize:40,color:sel.c,direction:"rtl",lineHeight:1.3,marginBottom:6}}>
-                        {sel.ar}
-                      </div>
+                      <div style={{fontFamily:"'UthmanicHafs','Scheherazade New','Amiri',serif",fontSize:40,color:sel.c,direction:"rtl",lineHeight:1.3,marginBottom:6}}>{sel.ar}</div>
                       {sel.info?(
                         <>
                           <div style={{fontSize:13,color:ga(0.6),fontStyle:"italic",marginBottom:5}}>{sel.info.tr}</div>
                           <div style={{fontSize:16,color:TX,fontWeight:700,marginBottom:8}}>{sel.info.en}</div>
-                          <span style={{fontSize:10,padding:"3px 10px",borderRadius:12,
-                            background:`${sel.c}22`,color:sel.c,
-                            border:`1px solid ${sel.c}55`,textTransform:"uppercase",
-                            letterSpacing:"0.07em"}}>
-                            {sel.info.cat}
-                          </span>
+                          <span style={{fontSize:10,padding:"3px 10px",borderRadius:12,background:`${sel.c}22`,color:sel.c,border:`1px solid ${sel.c}55`,textTransform:"uppercase",letterSpacing:"0.07em"}}>{sel.info.cat}</span>
                         </>
                       ):(
-                        <div style={{fontSize:13,color:ga(0.45),fontStyle:"italic",lineHeight:1.6}}>
-                          This word isn't in the dictionary yet.{"
-"}Tap another word to explore.
-                        </div>
+                        <div style={{fontSize:13,color:ga(0.45),fontStyle:"italic"}}>Not in dictionary yet — tap another word</div>
                       )}
                     </div>
-                    <button onClick={()=>setSel(null)}
-                      style={{background:"none",border:"none",color:ga(0.4),cursor:"pointer",fontSize:22,padding:"0 4px",lineHeight:1,flexShrink:0}}>
-                      ✕
-                    </button>
+                    <button onClick={()=>setSel(null)} style={{background:"none",border:"none",color:ga(0.4),cursor:"pointer",fontSize:22,padding:"0 4px",lineHeight:1,flexShrink:0}}>✕</button>
                   </div>
                 </div>
               )}
-
               <div style={{fontSize:10,color:ga(0.35),textAlign:"center",padding:"4px 0 8px"}}>
-                Tap any word to see its full meaning · {ay.words.filter(w=>lookup(w)).length}/{ay.words.length} words in dictionary
+                Tap any word · {ay.words.filter(w=>lk(w)).length}/{ay.words.length} words in dictionary
               </div>
             </div>
           </div>
